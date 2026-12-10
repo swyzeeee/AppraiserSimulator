@@ -434,7 +434,7 @@ function face(front){
  return cv;
 }
 /* ---------- mini silnik 3D (WebGL2) ---------- */
-const cvs=$("view"),gl=cvs.getContext("webgl2",{antialias:true,preserveDrawingBuffer:false});
+const cvs=$("view"),gl=cvs.getContext("webgl2",{antialias:(()=>{try{return(+localStorage.getItem("gfx")||3)>=3}catch(e){return true}})(),powerPreference:"high-performance",preserveDrawingBuffer:false});
 const VS=`#version 300 es
 layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec2 t;
 uniform mat4 vp,m,lvp;out vec3 N,W,TX,TY;out vec2 T;out vec4 SP;
@@ -447,7 +447,7 @@ uniform float useT,gloss,metal,soft,bump,unlit,alpha,uvm,q,nuv;
 float beam(vec3 w){return smoothstep(.961,.988,dot(normalize(w-uvp),uvd));}
 float lum(vec2 u){return dot(texture(s,u).rgb,vec3(.33));}
 float shadow(){if(q<1.5)return 1.;vec3 c=SP.xyz/SP.w*.5+.5;if(c.x<0.||c.x>1.||c.y<0.||c.y>1.||c.z>1.)return 1.;
- float px=1./float(textureSize(sm,0).x),a=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)a+=texture(sm,vec3(c.xy+vec2(i,j)*px*1.1,c.z-.0015));return a/25.;}
+ float px=1./float(textureSize(sm,0).x),a=0.;if(q<2.5){for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)a+=texture(sm,vec3(c.xy+vec2(i,j)*px*1.6,c.z-.0015));return a/9.;}for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)a+=texture(sm,vec3(c.xy+vec2(i,j)*px*1.1,c.z-.0015));return a/25.;}
 vec3 env(vec3 r){vec3 c=mix(vec3(.10,.055,.03),vec3(.42,.28,.2),smoothstep(-.3,.5,r.y));
  c+=vec3(2.2,1.7,1.1)*pow(max(dot(r,normalize(vec3(-.35,.75,.55))),0.),22.);
  c+=vec3(.9,.8,.7)*pow(max(dot(r,normalize(vec3(.8,.35,.45))),0.),12.);
@@ -485,11 +485,12 @@ function program(vs,fs,names){const p=gl.createProgram();gl.attachShader(p,shade
 const U=program(VS,FS,"vp m lvp s sm col eye lens uvp uvd useT gloss metal soft bump unlit alpha uvm q nuv"),SU=program(SVS,SFS,"vp m useT");
 gl.useProgram(U.p);gl.uniform1i(U.s,0);gl.uniform1i(U.sm,1);
 // mapa cieni
-const SHADOW=2048,shadowMap=gl.createTexture(),shadowFB=gl.createFramebuffer();
+let SHADOW=(()=>{try{return(+localStorage.getItem("gfx")||3)>=3?2048:1024}catch(e){return 2048}})();const shadowMap=gl.createTexture(),shadowFB=gl.createFramebuffer();
 gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shadowMap);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SHADOW,SHADOW,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
 [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));
 gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFB);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,shadowMap,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 const ANISO=gl.getExtension("EXT_texture_filter_anisotropic");
+function setShadowSize(n){if(n===SHADOW)return;SHADOW=n;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shadowMap);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,n,n,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.activeTexture(gl.TEXTURE0)}
 const M={
  mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
  trs(p,r,s){const [cx,cy,cz]=r.map(Math.cos),[sx,sy,sz]=r.map(Math.sin);
@@ -1503,7 +1504,7 @@ const ELEV=43*D2R;
 function camera(dist,sway=0){eye=[target[0]+sway,target[1]+Math.sin(ELEV)*dist,target[2]+Math.cos(ELEV)*dist];VP=M.mul(M.persp(fov,W/H,.1,80),M.look(eye,target))}
 let camDist=10;
 function resize(){
- W=cvs.clientWidth||1;H=cvs.clientHeight||1;dpr=gfx===1?.8:Math.min(devicePixelRatio||1,gfx===3?2:1.4);
+ W=cvs.clientWidth||1;H=cvs.clientHeight||1;dpr=gfx===1?.8:Math.min(devicePixelRatio||1,gfx===3?1.5:1.25);
  cvs.width=W*dpr;cvs.height=H*dpr;
  const p=W/H<.85;
  if(p!==portrait||!L){portrait=p;L=LAYOUT[p?"tall":"wide"];buildEnv();if(R){R.pos=null;itemNode=null;buildItem();drawCatalog()}if(clientNode){const c=clientNode;c.goal=[...L.client];c.pos=[...L.client]}if(clientNode)props.kids.push(clientNode)}
@@ -1655,7 +1656,7 @@ function labels(){
  $("hint").textContent=h;
 }
 let last=performance.now();
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(now,dt);render();labels();requestAnimationFrame(frame)}
+function frame(now){if(now-last<14){requestAnimationFrame(frame);return}const dt=Math.min(.05,(now-last)/1000);last=now;update(now,dt);render();labels();requestAnimationFrame(frame)}
 
 function pick(x,y){
  if(catOpen)return"cat";
@@ -1710,6 +1711,7 @@ function modal(html,label,next){
 const GFX=[["Niska","proste kolory, bez cieni i dekoracji"],["Średnia","faktury, cienie, regały i ciepła lampa"],["Wysoka","połysk, kurz w świetle, ruch kamery, pełna ostrość"]];
 function setGfx(n){
  gfx=n;try{localStorage.setItem("gfx",n)}catch(e){}
+ setShadowSize(n>=3?2048:1024);
  [...$("gfx").children].forEach((b,x)=>{b.classList.toggle("on",x===n-1);b.setAttribute("aria-pressed",x===n-1)});
  const keep=clientNode;
  if(R&&itemNode){R.pos=itemNode.pos;R.rot=itemNode.rot}
@@ -1729,7 +1731,8 @@ $("bCrate").onclick=()=>showPanel("crates");$("bInv").onclick=()=>showPanel("inv
 $("bMenu").onclick=showMenu;$("bSet").onclick=()=>showSettings(true);$("bBack").onclick=()=>showSettings(false);$("bCont").onclick=hideMenu;
 $("bPlay").onclick=()=>{hideMenu();newGame();modal(`<h2>Masz jeden dzień</h2><p>Lombard wisi komornikowi <b>${zl(debt)}</b>. W kasie masz ${zl(cash)}, a w kolejce stoi ${ROUNDS} klientów.</p><p>Obracaj przedmiot na stole i porównuj go z katalogiem. Na każdy możesz użyć 2 z 3 narzędzi: lupy, wagi i lampy UV. Kupujesz, dotykając pieniędzy, targujesz się dzwonkiem, odrzucasz pieczątką.</p>`,"Otwórz lombard",()=>{})};
 
-try{gfx=+localStorage.getItem("gfx")||3}catch(e){}
+let SOFT_GL=false;try{const x=gl.getExtension("WEBGL_debug_renderer_info");const rn=x?String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)):"";SOFT_GL=/swiftshader|llvmpipe|software|basic render|microsoft basic|softpipe/i.test(rn)}catch(e){}
+try{gfx=+localStorage.getItem("gfx")||(SOFT_GL?1:3)}catch(e){gfx=SOFT_GL?1:3}
 addEventListener("resize",()=>{if(R&&itemNode){R.pos=null}resize()});
 setGfx(gfx);showMenu();requestAnimationFrame(frame);
 /* ---------- konta i ranking: Supabase (Auth + funkcje RPC) ----------
@@ -1784,13 +1787,13 @@ async function doAuth(){
    if(pw!==$("auPw2").value)return fail("Hasła nie są takie same.");
    if(!(await rpc("nick_available",{p_nick:n})))return fail("Ten nick jest już zajęty.");
    const {data,error}=await ACC.sb.auth.signUp({email:emailOf(n),password:pw,options:{data:{nick:n}}});
-   if(error){const m=String(error.message||"");return fail(/already|registered/i.test(m)?"Ten nick jest już zajęty.":/password|weak|pwned/i.test(m)?"To hasło jest za słabe lub znane z wycieków. Wybierz inne.":/rate|limit/i.test(m)?"Za dużo prób. Spróbuj za chwilę.":"Nie udało się założyć konta.")}
+   if(error){const m=String(error.message||"");console.error("[signUp]",error);return fail("["+m.slice(0,120)+"] "+(/already|registered/i.test(m)?"Ten nick jest już zajęty.":/password|weak|pwned/i.test(m)?"To hasło jest za słabe lub znane z wycieków. Wybierz inne.":/rate|limit/i.test(m)?"Za dużo prób. Spróbuj za chwilę.":"Nie udało się założyć konta.")+"")}
    if(!data||!data.session)return fail("Konto utworzone, ale serwer wymaga potwierdzenia e-mail. Wyłącz „Confirm email” w ustawieniach Supabase (zob. README).");
    $("auPw").value=$("auPw2").value="";await enter(n)}
   else{
    if(!n||!pw)return fail("Podaj nick i hasło.");
    const {error}=await ACC.sb.auth.signInWithPassword({email:emailOf(n),password:pw});
-   if(error)return fail(/rate|limit|too many/i.test(String(error.message))?"Za dużo prób. Spróbuj za chwilę.":"Nieprawidłowy nick lub hasło.");
+   if(error){console.error("[signIn]",error);return fail("["+String(error.message||"").slice(0,120)+"] "+(/rate|limit|too many/i.test(String(error.message))?"Za dużo prób. Spróbuj za chwilę.":"Nieprawidłowy nick lub hasło."))}
    $("auPw").value="";await enter(n)}
  }catch(e){console.error("[auth]",e);const d=String((e&&(e.message||e.details||e.hint))||e);fail(errMsg(e)+" ["+d.slice(0,140)+(e&&e.code?" / "+e.code:"")+"]")}
  go.disabled=false}
