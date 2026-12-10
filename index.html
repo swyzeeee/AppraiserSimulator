@@ -1738,7 +1738,7 @@ setGfx(gfx);showMenu();requestAnimationFrame(frame);
 const CFG=window.APP_CONFIG||{};
 const SKIN_TOTAL=Object.keys(SKINS).reduce((a,t)=>a+SKINS[t].length,0);
 const NICK_RE=/^[A-Za-z0-9_-]{3,16}$/;
-const configured=()=>!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&/^https:\/\/.+/.test(CFG.SUPABASE_URL)&&window.supabase&&window.supabase.createClient);
+const configured=()=>!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)\/?$/i.test(CFG.SUPABASE_URL)&&window.supabase&&window.supabase.createClient);
 const emailOf=n=>n.toLowerCase()+"@"+(CFG.EMAIL_DOMAIN||"players.appraiser-sim.app");
 const ERR={not_enough_gems:"Za mało klejnotów.",all_owned:"Masz już wszystko z tej skrzynki.",rate_limited:"Za dużo gier w krótkim czasie. Poczekaj chwilę.",not_authenticated:"Sesja wygasła. Zaloguj się ponownie.",bad_session:"Ta gra została już rozliczona.",not_owned:"Nie masz tego skina."};
 const errMsg=e=>{const m=String((e&&e.message)||e||"");for(const k in ERR)if(m.includes(k))return ERR[k];return"Błąd połączenia z serwerem. Spróbuj ponownie."};
@@ -1764,7 +1764,7 @@ function showAuth(mode,msg){ACC.mode=mode;AU().hidden=false;$("stage").inert=tru
  $("auPw").autocomplete=reg?"new-password":"current-password";
  $("auTitle").textContent=reg?"Załóż konto":login?"Zaloguj się":"Konto";
  $("auGo").textContent=reg?"Załóż konto i graj":"Zaloguj";
- $("auText").textContent=mode==="load"?"Łączenie z serwerem…":reg?"Wybierz nick (3-16 znaków: litery, cyfry, _ -) i hasło (min. 8 znaków). Przy każdym wejściu do gry podajesz nick i hasło.":login?"Podaj nick i hasło swojego konta, żeby zagrać.":mode==="err"?"Nie udało się połączyć z serwerem kont.":"Serwer kont nie jest skonfigurowany (brak config.js). Możesz zagrać offline, bez rankingu.";
+ $("auText").textContent=mode==="load"?"Łączenie z serwerem…":reg?"Wybierz nick (3-16 znaków: litery, cyfry, _ -) i hasło (min. 8 znaków). Przy każdym wejściu do gry podajesz nick i hasło.":login?"Podaj nick i hasło swojego konta, żeby zagrać.":mode==="err"?"Nie udało się połączyć z serwerem kont.":"Serwer kont nie jest skonfigurowany: w config.js SUPABASE_URL musi mieć postać https://TWOJ-PROJEKT.supabase.co (Supabase → Project Settings → API). Możesz zagrać offline, bez rankingu.";
  $("auErr").textContent=msg||"";$("auOff").hidden=!(off);$("auSwitch").hidden=!(reg||login);$("auSwitch").textContent=reg?"Mam już konto — zaloguj się":"Nie mam konta — załóż je";
  if(login||reg)setTimeout(()=>$("auNick").focus(),50)}
 function hideAuth(){AU().hidden=true;$("stage").inert=false}
@@ -1792,7 +1792,7 @@ async function doAuth(){
    const {error}=await ACC.sb.auth.signInWithPassword({email:emailOf(n),password:pw});
    if(error)return fail(/rate|limit|too many/i.test(String(error.message))?"Za dużo prób. Spróbuj za chwilę.":"Nieprawidłowy nick lub hasło.");
    $("auPw").value="";await enter(n)}
- }catch(e){fail("Błąd połączenia z serwerem. Spróbuj ponownie.")}
+ }catch(e){console.error("[auth]",e);const d=String((e&&(e.message||e.details||e.hint))||e);fail(errMsg(e)+" ["+d.slice(0,140)+(e&&e.code?" / "+e.code:"")+"]")}
  go.disabled=false}
 function accInit(){
  if(!configured()){showAuth("off");return}
